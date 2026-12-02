@@ -15,15 +15,12 @@ function vw(percent) {
 }
 // Score controls for the whole game
 import levels from "./levels.js";
+import { postAnswer } from "./server.js";
 const bonusRate = 10;
 const dupDeduct = 5;
 const incorrectDeduct = 10;
 
 const testMode = true;
-
-// Game constants
-// const endPoint = "http://127.0.0.1:5000/";
-const endPoint = "https://isomergameserver.onrender.com";
 
 // Interaction state
 let pointerIsDown = false;
@@ -476,7 +473,7 @@ function setLevel(level) {
 //////////////////
 function resetGame() {
 	state.game.time = 0;
-	for (var member in state.game.correctAns) delete state.game.correctAns[member];
+	state.game.correctAns = {};
 	clearInterval(intervalId);
 	setLevel(0);
 	setLvlScore(0);
@@ -576,42 +573,15 @@ const clearCanvas = () => {
 //      API     //
 //////////////////
 
-async function postData(url = "", data = {}) {
-  const response = await fetch(url, {
-    method: "POST",
-    mode: "cors",
-    cache: "no-cache",
-    headers: { "Content-Type": "application/json" },
-    referrerPolicy: "no-referrer",
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`POST ${url} failed: ${response.status} ${text}`);
-  }
-
-  return response.json();
-}
-
-async function getData(url = "") {
-	const response = await fetch(url, {
-		method: "GET",
-		mode: "cors",
-		cache: "no-cache",
-		// credentials: "include",
-		headers: {
-			"Content-Type": "application/json",
-		},
-		referrerPolicy: "no-referrer",
-	});
-	
-	// Add a try-catch in case the server return a 505 error page
-	console.log(response)
-	return response.json();
-}
+let answerPending = false;
+const setAnswerPending = (pending) => {
+  answerPending = pending;
+  $("#check-single").disabled = pending;
+  $("#check-level").disabled = pending;
+};
 
 const checkOneMol = async () => {
+  if (answerPending) return;
   let correct = false;
   let notDup = false;
   const molBlock = getMolBlockStr(sketcher);
@@ -623,8 +593,9 @@ const checkOneMol = async () => {
   };
 
   try {
-    // ONE request: stateless server computes directly
-    const response = await postData(endPoint + "/single_result", payload);
+    setAnswerPending(true);
+    const response = await postAnswer("/single_result", payload);
+    if (state.game.level !== payload.level || state.game.correctAns !== payload.correctAns) return;
 
     correct = response["correct"];
     notDup = response["notDup"];
@@ -655,13 +626,13 @@ const checkOneMol = async () => {
     }
   } catch (e) {
     console.log(e);
-    changeScore(-incorrectDeduct);
-    wrongDupSound.play();
-    getMolAlert(wrongIcon, INCORRECT);
+  } finally {
+    setAnswerPending(false);
   }
 };
 
 const checkMolAndLvl = async () => {
+  if (answerPending) return;
   const molBlock = getMolBlockStr(sketcher);
 
   const payload = {
@@ -671,7 +642,9 @@ const checkMolAndLvl = async () => {
   };
 
   try {
-    const response = await postData(endPoint + "/level_result", payload);
+    setAnswerPending(true);
+    const response = await postAnswer("/level_result", payload);
+    if (state.game.level !== payload.level || state.game.correctAns !== payload.correctAns) return;
 
     const foundAll = response["foundAll"];
     // optionally update correctAns if your backend returns it for level_result
@@ -696,6 +669,8 @@ const checkMolAndLvl = async () => {
     }
   } catch (e) {
     console.log(e);
+  } finally {
+    setAnswerPending(false);
   }
 };
 

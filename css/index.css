@@ -423,6 +423,16 @@ sub {
 	color: #000;
 }
 
+#server-status {
+	padding: 0 0.8em;
+	font-size: 0.9rem;
+}
+
+.game-btn:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
 /* No `:focus` styles because this is a mouse/touch game! */
 .button:active {
 	opacity: 1;

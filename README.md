@@ -64,6 +64,25 @@ Might need to resolve merge conflicts. Follow the instruction on the terminal.
 
 5. Make a Pull Request (PR) on GitHub.
 
+## Server wake-up and player tracking
+
+`js/server.js` calls the API's `GET /health` as soon as the page module loads.
+It retries startup failures for up to two minutes. Answer checks share that wake
+request, show connection status, and prevent simultaneous checks. Connection,
+timeout, and server errors do not deduct points; an incorrect answer still does.
+
+Each page load gets a new visit ID. A random browser ID stored in local storage
+lets multiple tabs count as one active player. When storage is unavailable, the
+ID lasts only for that page. The page sends `POST /presence` after startup and
+every 30 seconds while visible, and when it becomes visible again. Retries reuse
+the visit ID. The API counts a browser as active for 90 seconds after its last
+heartbeat. These are approximate browser counts, not identified people.
+
+Counts are available at the API's `GET /stats` endpoint. Deploy the API changes
+alongside the frontend. The API README explains persistent storage for counts.
+Wake requests reduce startup waiting, but the first visit after the server sleeps
+can still wait while it starts.
+
 ## Acknowledgement
 - This project uses ChemDoodle Web Components. The link to [web.ChemDoodle.com](https://web.chemdoodle.com/) and/or [www.ChemDoodle.com](https://www.ChemDoodle.com).
 - Thank you Dr. Jeff Hansen, Professor of Chemistry and Biochemistry at DePauw University, for designing the game for the introductory Chemistry courses.
